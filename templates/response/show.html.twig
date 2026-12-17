@@ -1,0 +1,49 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}Odpowiedź klienta {{ response_entity.uuid }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Szczegóły odpowiedzi klienta</h1>
+        <div class="flex flex-wrap gap-2">
+            <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_response_index') }}">Lista odpowiedzi klienta</a>
+            <a class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_response_edit', {uuid: response_entity.uuid}) }}">Edytuj</a>
+            <form class="inline" method="post" action="{{ path('app_response_delete', {uuid: response_entity.uuid}) }}" onsubmit="return confirm('Czy na pewno usunąć tę odpowiedź klienta?');">
+                <button class="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30" type="submit">Usuń</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700">
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">UUID</dt>
+                <dd class="mono mt-1">{{ response_entity.uuid }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">APK</dt>
+                <dd class="mt-1">
+                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_apk_show', {uuid: response_entity.apk.uuid}) }}">
+                        <span class="mono">{{ response_entity.apk.uuid }}</span> ({{ response_entity.apk.createdAt|date('Y-m-d H:i:s') }})
+                    </a>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Pytanie</dt>
+                <dd class="mt-1">
+                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_question_show', {uuid: response_entity.answer.question.uuid}) }}">
+                        #{{ response_entity.answer.question.position }} {{ response_entity.answer.question.questionName|striptags|slice(0, 120) }}
+                    </a>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Wybrana odpowiedź</dt>
+                <dd class="mt-1">
+                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_answer_show', {uuid: response_entity.answer.uuid}) }}">
+                        {{ response_entity.answer.answerName }} (<span class="mono">{{ response_entity.answer.uuid }}</span>)
+                    </a>
+                </dd>
+            </div>
+        </dl>
+    </div>
+{% endblock %}

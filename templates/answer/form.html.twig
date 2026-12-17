@@ -1,0 +1,42 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}{{ is_edit ? 'Edycja odpowiedzi' : 'Nowa odpowiedź' }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ is_edit ? 'Edycja odpowiedzi' : 'Nowa odpowiedź' }}</h1>
+        <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_index') }}">Powrót do listy</a>
+    </div>
+
+    {% if form.vars.errors|length > 0 %}
+        <div class="p-4 mb-4 text-sm text-red-800 border border-red-300 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400 dark:border-red-800" role="alert">
+            <div class="font-semibold mb-1">Popraw błędy w formularzu:</div>
+            {{ form_errors(form) }}
+        </div>
+    {% endif %}
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm max-w-3xl p-5 dark:bg-gray-800 dark:border-gray-700">
+        {{ form_start(form, {attr: {class: 'space-y-4'}}) }}
+            {{ form_row(form.question) }}
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="md:col-span-3">
+                    {{ form_row(form.answerName) }}
+                </div>
+                {{ form_row(form.position) }}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {{ form_row(form.answerActionType) }}
+                {{ form_row(form.nextQuestion) }}
+            </div>
+
+            {{ form_row(form.message) }}
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ is_edit ? path('app_answer_show', {uuid: answer.uuid}) : path('app_answer_index') }}">Anuluj</a>
+                <button class="px-3.5 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" type="submit">{{ is_edit ? 'Zapisz jako nową wersję' : 'Utwórz odpowiedź' }}</button>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

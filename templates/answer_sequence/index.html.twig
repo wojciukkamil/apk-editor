@@ -1,0 +1,55 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}Sekwencje odpowiedzi (AnswerSequence){% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Sekwencje odpowiedzi (AnswerSequence)</h1>
+        <a class="inline-flex items-center px-3.5 py-2 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_answer_sequence_new') }}">Nowa sekwencja</a>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden dark:bg-gray-800 dark:border-gray-700">
+        {% if sequences is empty %}
+            <div class="p-5 text-sm text-gray-500 dark:text-gray-400">Brak sekwencji odpowiedzi w bazie danych.</div>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-700 dark:text-gray-300">
+                    <thead class="text-xs uppercase bg-gray-50 text-gray-600 dark:bg-gray-700/60 dark:text-gray-400">
+                        <tr>
+                            <th class="px-4 py-3">UUID</th>
+                            <th class="px-4 py-3">Funkcja sekwencji</th>
+                            <th class="px-4 py-3">Odpowiedź</th>
+                            <th class="px-4 py-3 text-right">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {% for seq in sequences %}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                                <td class="px-4 py-2.5 mono text-gray-500 dark:text-gray-400">{{ seq.uuid }}</td>
+                                <td class="px-4 py-2.5">
+                                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_answer_sequence_function_show', {uuid: seq.answerSequenceFunction.uuid}) }}">
+                                        Taryfa {{ seq.answerSequenceFunction.survey.tariffId }} / {{ seq.answerSequenceFunction.answerActionType ? seq.answerSequenceFunction.answerActionType.name : 'brak akcji' }}
+                                    </a>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_answer_show', {uuid: seq.answer.uuid}) }}">
+                                        {{ seq.answer.answerName }} (pytanie #{{ seq.answer.question.position }})
+                                    </a>
+                                </td>
+                                <td class="px-4 py-2.5 whitespace-nowrap text-right">
+                                    <div class="inline-flex gap-1.5">
+                                        <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_show', {uuid: seq.uuid}) }}">Podgląd</a>
+                                        <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_edit', {uuid: seq.uuid}) }}">Edytuj</a>
+                                        <form class="inline" method="post" action="{{ path('app_answer_sequence_delete', {uuid: seq.uuid}) }}" onsubmit="return confirm('Czy na pewno usunąć tę sekwencję?');">
+                                            <button class="px-2.5 py-1 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30" type="submit">Usuń</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,56 @@
+class TuzApkManager {
+    constructor() {
+        this.webComponent = document.querySelector('tuz-apk-manager');
+        this.webComponent.setAttribute('ui-theme', 'base');
+    }
+
+    option(config) {
+        this.setApkManagerConfig(config);
+        this.appendApkApplicationScript();
+    }
+
+    setApkManagerConfig(config) {
+        const apkConfig = Object.assign({
+            tariffId: {{ tariff_id }},
+            sourceType: {{ source_type|json_encode|raw }},
+            apkUuid: '',
+            readonly: false,
+            hideSubmitButton: false,
+        }, config || {});
+        this.webComponent.setAttribute('apk-config', JSON.stringify(apkConfig));
+    }
+
+    appendApkApplicationScript() {
+        const currentEnvironment = {{ angular_base_url|json_encode|raw }};
+        const version = Date.now();
+        const bundles = ['runtime.js', 'polyfills.js', 'vendor.js', 'main.js'];
+
+        const loadNext = (index) => {
+            if (index >= bundles.length) {
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = `${currentEnvironment}/${bundles[index]}?v=${version}`;
+            script.type = 'module';
+            script.onload = () => loadNext(index + 1);
+            script.onerror = () => {
+                window.dispatchEvent(new CustomEvent('tuz-apk:load-error', {
+                    detail: { src: script.src },
+                }));
+            };
+            document.body.appendChild(script);
+        };
+
+        loadNext(0);
+    }
+
+    getApkUuidAfterUpload() {
+        return new Promise((resolve) => {
+            this.webComponent.addEventListener('custom:apkEvent', (e) => {
+                resolve(e.detail.apkUuid);
+            });
+        });
+    }
+}
+
+const tuzApkManager = new TuzApkManager();

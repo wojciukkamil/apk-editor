@@ -1,12 +1,33 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="pl" class="{% block html_class %}dark{% endblock %}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}APK Editor{% endblock %}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
+        {% block framework_stylesheets %}
+            <script>
+                (function () {
+                    try {
+                        const saved = localStorage.getItem('apk-editor-color-theme');
+                        if (saved === 'light') {
+                            document.documentElement.classList.remove('dark');
+                        } else {
+                            document.documentElement.classList.add('dark');
+                        }
+                    } catch (e) {}
+                })();
+            </script>
+            <script src="https://cdn.tailwindcss.com"></script>
+            <script>
+                tailwind.config = {
+                    darkMode: 'class',
+                };
+            </script>
+            <link href="https://cdn.jsdelivr.net/npm/flowbite@2.5.2/dist/flowbite.min.css" rel="stylesheet">
+            <link rel="stylesheet" href="/styles/app.css?v=20261217-4">
+        {% endblock %}
         {% block stylesheets %}{% endblock %}
-        {% block javascripts %}{% endblock %}
 
         {% set frankenphp_hot_reload = app.request.server.get('FRANKENPHP_HOT_RELOAD') %}
         {% if frankenphp_hot_reload %}
@@ -15,7 +36,91 @@
         <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
         {% endif %}
     </head>
-    <body>
-        {% block body %}{% endblock %}
+    <body class="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 antialiased">
+        {% block layout %}
+            {% set current_route = app.request.attributes.get('_route', '') %}
+            <nav class="sticky top-0 z-30 bg-white border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+                <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <a href="{{ path('app_dashboard') }}" class="flex items-center gap-2.5 text-gray-900 dark:text-white font-semibold">
+                        <span class="bg-blue-600 text-white text-xs font-mono font-bold px-2 py-0.5 rounded">APK</span>
+                        <span class="text-base tracking-tight">APK Editor</span>
+                    </a>
+
+                    <div class="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Nawigacja główna">
+                        {% set nav_items = [
+                            {label: 'Dashboard', route: 'app_dashboard', active: current_route == 'app_dashboard'},
+                            {label: 'Ankiety', route: 'app_survey_index', active: current_route starts with 'app_survey_'},
+                            {label: 'Pytania', route: 'app_question_index', active: current_route starts with 'app_question_'},
+                            {label: 'Odpowiedzi', route: 'app_answer_index', active: current_route starts with 'app_answer_' and not (current_route starts with 'app_answer_sequence')},
+                            {label: 'Funkcje sekwencji', route: 'app_answer_sequence_function_index', active: current_route starts with 'app_answer_sequence_function_'},
+                            {label: 'Sekwencje', route: 'app_answer_sequence_index', active: current_route starts with 'app_answer_sequence_' and not (current_route starts with 'app_answer_sequence_function_')},
+                            {label: 'APK', route: 'app_apk_index', active: current_route starts with 'app_apk_'},
+                            {label: 'Odpowiedzi klienta', route: 'app_response_index', active: current_route starts with 'app_response_'},
+                        ] %}
+                        {% for item in nav_items %}
+                            <a
+                                href="{{ path(item.route) }}"
+                                class="px-3 py-1.5 rounded-lg transition-colors {{ item.active ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white' }}"
+                            >
+                                {{ item.label }}
+                            </a>
+                        {% endfor %}
+                    </div>
+
+                    <button
+                        type="button"
+                        data-theme-toggle
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600"
+                        title="Przełącz motyw jasny / ciemny"
+                    >
+                        <span data-theme-toggle-label>Ciemny</span>
+                    </button>
+                </div>
+            </nav>
+
+            <main class="max-w-7xl mx-auto px-4 py-6">
+                {% for label, messages in app.flashes %}
+                    {% for message in messages %}
+                        {% set alert_class = label == 'error'
+                            ? 'text-red-800 border-red-300 bg-red-50 dark:bg-gray-800 dark:text-red-400 dark:border-red-800'
+                            : (label == 'success'
+                                ? 'text-green-800 border-green-300 bg-green-50 dark:bg-gray-800 dark:text-green-400 dark:border-green-800'
+                                : 'text-blue-800 border-blue-300 bg-blue-50 dark:bg-gray-800 dark:text-blue-400 dark:border-blue-800') %}
+                        <div class="p-3.5 mb-4 text-sm border rounded-lg {{ alert_class }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endfor %}
+
+                {% block body %}{% endblock %}
+            </main>
+        {% endblock %}
+
+        {% block framework_javascripts %}
+            <script src="https://cdn.jsdelivr.net/npm/flowbite@2.5.2/dist/flowbite.min.js"></script>
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    function syncThemeLabels() {
+                        const isDark = document.documentElement.classList.contains('dark');
+                        document.querySelectorAll('[data-theme-toggle-label]').forEach((el) => {
+                            el.textContent = isDark ? 'Tryb: ciemny' : 'Tryb: jasny';
+                        });
+                    }
+                    syncThemeLabels();
+
+                    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            const nextDark = !document.documentElement.classList.contains('dark');
+                            document.documentElement.classList.toggle('dark', nextDark);
+                            try {
+                                localStorage.setItem('apk-editor-color-theme', nextDark ? 'dark' : 'light');
+                            } catch (e) {}
+                            syncThemeLabels();
+                        });
+                    });
+                });
+            </script>
+        {% endblock %}
+        {% block javascripts %}{% endblock %}
     </body>
 </html>

@@ -12,6 +12,13 @@ services:
     environment:
       FRANKENPHP_WORKER_CONFIG: watch
       APP_ENV: ${APP_ENV:-dev}
+    networks:
+      - default
+      - apk-manager_default
     extra_hosts:
       - host.docker.internal:host-gateway
     tty: true
+
+networks:
+  apk-manager_default:
+    external: true

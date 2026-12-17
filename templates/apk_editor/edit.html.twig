@@ -1,0 +1,1401 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Edycja APK — Taryfa {{ tariff_id }} ({{ source_type.label }}){% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/styles/atom-one-dark.min.css">
+{% endblock %}
+
+{% block layout %}
+    {% set btn_primary_sm = 'inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 dark:bg-blue-600 dark:hover:bg-blue-700' %}
+    {% set btn_secondary_sm = 'inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 focus:ring-2 focus:ring-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600' %}
+    {% set btn_danger_sm = 'inline-flex items-center justify-center px-2.5 py-1 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30' %}
+
+    <div class="studio-shell">
+        <header class="bg-white border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a class="{{ btn_secondary_sm }}" href="{{ path('app_dashboard') }}">&larr; Lista</a>
+                <span class="font-semibold text-sm text-gray-900 dark:text-white">
+                    Taryfa {{ tariff_id }}{% if tariff %} · {{ tariff.name }}{% endif %}
+                </span>
+                <span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-blue-900/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    {{ source_type.label }}
+                </span>
+
+                {% if surveys|length > 1 %}
+                    <form method="get" action="{{ path('app_apk_editor', {tariffId: tariff_id, sourceType: source_type.name}) }}" class="inline-block">
+                        <select id="survey-version-select" name="survey" onchange="this.form.submit()" aria-label="Wybierz wersję ankiety" class="bg-gray-50 border border-gray-300 text-gray-900 text-xs rounded-lg focus:ring-blue-500 focus:border-blue-500 px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                            {% for candidate in surveys %}
+                                <option value="{{ candidate.uuid }}" {{ survey and candidate.uuid == survey.uuid ? 'selected' : '' }}>
+                                    {{ candidate.status.label }} · {{ candidate.createdAt|date('Y-m-d H:i') }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                {% endif %}
+
+                {% if survey %}
+                    <span class="bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300" id="autosave-indicator">
+                        Zapis: Enter
+                    </span>
+                {% endif %}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 ms-auto">
+                <div class="hidden lg:inline-flex rounded-lg shadow-sm" role="group" aria-label="Układ paneli">
+                    <button type="button" class="px-2.5 py-1.5 text-xs font-medium border border-gray-300 rounded-s-lg dark:border-gray-600" data-layout-btn="editor" title="Rozwiń edycję na prawie cały ekran">Edycja</button>
+                    <button type="button" class="px-2.5 py-1.5 text-xs font-medium border-t border-b border-gray-300 dark:border-gray-600" data-layout-btn="split" title="Podział 50 / 50">50 / 50</button>
+                    <button type="button" class="px-2.5 py-1.5 text-xs font-medium border border-gray-300 rounded-e-lg dark:border-gray-600" data-layout-btn="preview" title="Rozwiń podgląd na prawie cały ekran">Podgląd</button>
+                </div>
+
+                {% if survey %}
+                    <button class="{{ btn_primary_sm }}" type="button" id="open-migration-modal-btn">
+                        Wygeneruj migrację
+                    </button>
+                {% endif %}
+                <a class="{{ btn_secondary_sm }}" href="{{ preview_fullscreen_url }}">Pełny ekran</a>
+                {% if survey %}
+                    <a class="{{ btn_secondary_sm }}" id="crud-survey-link" href="{{ path('app_survey_show', {uuid: survey.uuid}) }}">CRUD</a>
+                {% endif %}
+                <button type="button" data-theme-toggle class="{{ btn_secondary_sm }}" title="Przełącz motyw jasny / ciemny">
+                    <span data-theme-toggle-label>Tryb: ciemny</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="studio-split" id="studio-split" data-layout="split">
+            {# Kolumna 1: Boczne drzewo #}
+            <aside class="studio-tree" aria-label="Drzewo elementów APK">
+                <button type="button" class="studio-collapsed-rail" data-layout-btn="split" title="Przywróć podział 50 / 50">
+                    <span>&raquo;</span>
+                    <span class="studio-rail-label">Edycja</span>
+                </button>
+
+                {% if survey is null %}
+                    <div class="space-y-1">
+                        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ankieta</div>
+                        <button type="button" class="w-full flex items-center px-2.5 py-2 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 dark:bg-gray-700 dark:text-white">
+                            Utwórz ankietę
+                        </button>
+                    </div>
+                {% else %}
+                    <nav class="space-y-1" id="apk-tree">
+                        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ankieta</div>
+                        <button
+                            type="button"
+                            data-tree-target="panel-survey"
+                            class="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-medium rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            <span>Ustawienia ankiety</span>
+                            <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded {{ survey.status.value == 1 ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400' }}">
+                                {{ survey.status.value == 1 ? 'AKT' : 'NIEAKT' }}
+                            </span>
+                        </button>
+
+                        <div class="px-2 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                            Pytania ({{ survey.questions|length }})
+                        </div>
+                        <ul class="space-y-1">
+                            {% for question in survey.questions %}
+                                <li>
+                                    <button
+                                        type="button"
+                                        data-tree-target="panel-question-{{ question.uuid }}"
+                                        class="w-full flex items-start text-left gap-2 px-2.5 py-2 text-xs rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                    >
+                                        <span class="shrink-0 mt-0.5 px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
+                                            #{{ question.position }}
+                                        </span>
+                                        <span class="line-clamp-2 leading-snug" data-question-label="{{ question.uuid }}">
+                                            {{ question.questionName|striptags|slice(0, 60) }}
+                                        </span>
+                                    </button>
+                                    {% if question.answers is not empty %}
+                                        <ul class="ms-3 mt-1 ps-2 border-s border-gray-200 dark:border-gray-700 space-y-0.5">
+                                            {% for answer in question.answers %}
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        data-tree-target="panel-question-{{ question.uuid }}"
+                                                        data-scroll-answer="answer-{{ answer.uuid }}"
+                                                        class="w-full flex items-center justify-between gap-2 px-2 py-1 text-xs rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white transition-colors"
+                                                    >
+                                                        <span class="truncate" data-answer-label="{{ answer.uuid }}">{{ answer.answerName }}</span>
+                                                        <span class="font-mono text-[10px] opacity-60">{{ answer.position }}</span>
+                                                    </button>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <button
+                            type="button"
+                            data-tree-target="panel-add-question"
+                            class="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            + Nowe pytanie
+                        </button>
+
+                        <div class="px-2 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                            Funkcje sekwencji ({{ survey.answerSequenceFunctions|length }})
+                        </div>
+                        <ul class="space-y-1">
+                            {% for fn in survey.answerSequenceFunctions %}
+                                <li>
+                                    <button
+                                        type="button"
+                                        data-tree-target="panel-fn-{{ fn.uuid }}"
+                                        class="w-full flex items-center text-left gap-2 px-2.5 py-2 text-xs rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                    >
+                                        <span class="shrink-0 px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300">
+                                            {{ fn.answerSequences|length }}
+                                        </span>
+                                        <span class="truncate">
+                                            {{ fn.answerActionType ? fn.answerActionType.name : 'Brak akcji' }}
+                                            {% if fn.message %} · {{ fn.message|slice(0, 28) }}{% endif %}
+                                        </span>
+                                    </button>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <button
+                            type="button"
+                            data-tree-target="panel-add-fn"
+                            class="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            + Nowa funkcja sekwencji
+                        </button>
+                    </nav>
+                {% endif %}
+            </aside>
+
+            <div
+                class="studio-resizer"
+                data-resizer="tree"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Zmień szerokość drzewa"
+                tabindex="0"
+                title="Przeciągnij, aby zmienić szerokość drzewa (dwuklik resetuje)"
+            ></div>
+
+            {# Kolumna 2: Edytor wybranego elementu #}
+            <section class="studio-editor" aria-label="Formularz aktywnego elementu">
+                {% for label, messages in app.flashes %}
+                    {% for message in messages %}
+                        {% set alert_class = label == 'error'
+                            ? 'text-red-800 border-red-300 bg-red-50 dark:bg-gray-800 dark:text-red-400 dark:border-red-800'
+                            : (label == 'success'
+                                ? 'text-green-800 border-green-300 bg-green-50 dark:bg-gray-800 dark:text-green-400 dark:border-green-800'
+                                : 'text-blue-800 border-blue-300 bg-blue-50 dark:bg-gray-800 dark:text-blue-400 dark:border-blue-800') %}
+                        <div class="p-3 mb-3 text-sm border rounded-lg {{ alert_class }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endfor %}
+
+                {% if survey is null %}
+                    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700">
+                        <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Brak ankiety dla tej taryfy i wariantu</h2>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Utwórz ankietę w bazie, aby rozpocząć edycję pytań, odpowiedzi i sekwencji.</p>
+
+                        {{ form_start(survey_create_form, {attr: {class: 'space-y-4'}}) }}
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                {{ form_row(survey_create_form.status) }}
+                                {{ form_row(survey_create_form.startedAt) }}
+                                {{ form_row(survey_create_form.expiredAt) }}
+                            </div>
+                            {{ form_row(survey_create_form.personalDataProcessingUrl) }}
+                            <div>
+                                <button class="{{ btn_primary_sm }}" type="submit">Utwórz ankietę</button>
+                            </div>
+                        {{ form_end(survey_create_form) }}
+                    </div>
+                {% else %}
+                    <div class="p-3 mb-3 text-xs text-blue-800 border border-blue-200 rounded-lg bg-blue-50 dark:bg-gray-800 dark:text-blue-300 dark:border-blue-900">
+                        Naciśnij <strong>Enter</strong> (lub <code class="font-mono">Ctrl+S</code>), aby zapisać zmiany (<code class="font-mono">Shift+Enter</code> wstawia nową linię). Zapis tworzy nową wersję ankiety i dezaktywuje poprzednią.
+                    </div>
+
+                    {% if survey_validation %}
+                        {% if survey_validation.valid %}
+                            <div
+                                id="path-validation-banner"
+                                class="p-2.5 mb-4 text-xs text-green-800 border border-green-200 rounded-lg bg-green-50 dark:bg-gray-800 dark:text-green-300 dark:border-green-900 flex flex-wrap items-center gap-1.5"
+                            >
+                                <span class="font-semibold">Ścieżka kończąca OK:</span>
+                                <span id="sample-completing-path" class="font-mono">{{ survey_validation.formatSamplePath() }}</span>
+                            </div>
+                        {% else %}
+                            <div
+                                id="path-validation-banner"
+                                class="p-3 mb-4 text-xs text-red-800 border border-red-300 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-300 dark:border-red-800 space-y-1"
+                                role="alert"
+                            >
+                                <div class="font-semibold">Brak poprawnej ścieżki kończącej w obecnej wersji ankiety:</div>
+                                <ul class="list-disc ms-4 space-y-0.5">
+                                    {% for err in survey_validation.errors %}
+                                        <li>{{ err }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
+                    {% endif %}
+
+                    <div
+                        id="ajax-validation-error"
+                        class="p-3 mb-4 text-xs text-red-800 border border-red-300 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-300 dark:border-red-800 space-y-1"
+                        role="alert"
+                        hidden
+                    ></div>
+
+                    {# Panel: Ustawienia ankiety #}
+                    <div data-editor-panel="panel-survey" class="space-y-4">
+                        <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-200 dark:border-gray-700">
+                                <h2 class="text-base font-semibold text-gray-900 dark:text-white">Ustawienia ankiety (Survey)</h2>
+                                <span class="mono text-gray-500 dark:text-gray-400" data-uuid-text>{{ survey.uuid }}</span>
+                            </div>
+
+                            {{ form_start(survey_form) }}
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    {{ form_row(survey_form.status) }}
+                                    {{ form_row(survey_form.startedAt) }}
+                                    {{ form_row(survey_form.expiredAt) }}
+                                </div>
+
+                                {{ form_row(survey_form.personalDataProcessingUrl) }}
+
+                                <div class="text-xs font-medium min-h-4" data-save-status></div>
+                            {{ form_end(survey_form) }}
+                        </div>
+                    </div>
+
+                    {# Panele: Pytania + ich odpowiedzi #}
+                    {% for question in survey.questions %}
+                        <div data-editor-panel="panel-question-{{ question.uuid }}" class="space-y-4" hidden>
+                            <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-200 dark:border-gray-700">
+                                    <div class="flex items-center gap-2">
+                                        <span class="bg-blue-100 text-blue-800 text-xs font-mono font-semibold px-2 py-0.5 rounded dark:bg-blue-900/60 dark:text-blue-300">#{{ question.position }}</span>
+                                        <h2 class="text-base font-semibold text-gray-900 dark:text-white">Pytanie</h2>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="mono text-gray-500 dark:text-gray-400 hidden xl:inline" data-uuid-text>{{ question.uuid }}</span>
+                                        <form class="inline" method="post" action="{{ path('app_apk_editor_question_delete', {uuid: question.uuid}) }}" onsubmit="return confirm('Usunąć to pytanie wraz z jego odpowiedziami?');">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('delete_question') }}">
+                                            <button class="{{ btn_danger_sm }}" type="submit">Usuń pytanie</button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                {% set q_form = question_forms[question.uuid] %}
+                                {{ form_start(q_form) }}
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                        {{ form_row(q_form.position) }}
+                                        <div class="md:col-span-2">
+                                            {{ form_row(q_form.questionType) }}
+                                        </div>
+                                    </div>
+
+                                    {{ form_row(q_form.questionName) }}
+
+                                    <div class="text-xs font-medium min-h-4" data-save-status></div>
+                                {{ form_end(q_form) }}
+                            </div>
+
+                            <div class="space-y-3">
+                                <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1">
+                                    Odpowiedzi ({{ question.answers|length }})
+                                </h3>
+
+                                {% for answer in question.answers %}
+                                    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-4 dark:bg-gray-800 dark:border-gray-700 space-y-3" id="answer-{{ answer.uuid }}">
+                                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-700">
+                                            <span class="bg-gray-100 text-gray-700 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300">
+                                                Odpowiedź #{{ answer.position }}
+                                            </span>
+                                            <form class="inline" method="post" action="{{ path('app_apk_editor_answer_delete', {uuid: answer.uuid}) }}" onsubmit="return confirm('Usunąć tę odpowiedź?');">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('delete_answer') }}">
+                                                <button class="text-xs font-medium text-red-600 hover:underline dark:text-red-400" type="submit">Usuń</button>
+                                            </form>
+                                        </div>
+
+                                        {% set a_form = answer_forms[answer.uuid] %}
+                                        {{ form_start(a_form) }}
+                                            <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                                                {{ form_row(a_form.position) }}
+                                                <div class="md:col-span-3">
+                                                    {{ form_row(a_form.answerName) }}
+                                                </div>
+                                            </div>
+
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                {{ form_row(a_form.answerActionType) }}
+                                                {{ form_row(a_form.nextQuestion) }}
+                                            </div>
+
+                                            {{ form_row(a_form.message) }}
+
+                                            <div class="text-xs font-medium min-h-4" data-save-status></div>
+                                        {{ form_end(a_form) }}
+                                    </div>
+                                {% endfor %}
+
+                                <details class="bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
+                                    <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-blue-600 dark:text-blue-400 select-none">
+                                        + Dodaj odpowiedź do pytania #{{ question.position }}
+                                    </summary>
+                                    <div class="px-4 pb-4 pt-2 border-t border-gray-200 dark:border-gray-700">
+                                        {% set add_a_form = answer_add_forms[question.uuid] %}
+                                        {{ form_start(add_a_form) }}
+                                            <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                                                {{ form_row(add_a_form.position) }}
+                                                <div class="md:col-span-3">
+                                                    {{ form_row(add_a_form.answerName) }}
+                                                </div>
+                                            </div>
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                {{ form_row(add_a_form.answerActionType) }}
+                                                {{ form_row(add_a_form.nextQuestion) }}
+                                            </div>
+                                            {{ form_row(add_a_form.message) }}
+                                            <button class="{{ btn_primary_sm }}" type="submit">Dodaj odpowiedź</button>
+                                        {{ form_end(add_a_form) }}
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+                    {% endfor %}
+
+                    {# Panel: Nowe pytanie #}
+                    <div data-editor-panel="panel-add-question" hidden>
+                        <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-4">
+                            <h2 class="text-base font-semibold text-gray-900 dark:text-white pb-3 border-b border-gray-200 dark:border-gray-700">Nowe pytanie</h2>
+                            {{ form_start(question_add_form) }}
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    {{ form_row(question_add_form.position) }}
+                                    <div class="md:col-span-2">
+                                        {{ form_row(question_add_form.questionType) }}
+                                    </div>
+                                </div>
+                                {{ form_row(question_add_form.questionName) }}
+                                <button class="{{ btn_primary_sm }}" type="submit">Dodaj pytanie</button>
+                            {{ form_end(question_add_form) }}
+                        </div>
+                    </div>
+
+                    {# Panele: Funkcje sekwencji odpowiedzi #}
+                    {% for fn in survey.answerSequenceFunctions %}
+                        <div data-editor-panel="panel-fn-{{ fn.uuid }}" class="space-y-4" hidden>
+                            <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-200 dark:border-gray-700">
+                                    <h2 class="text-base font-semibold text-gray-900 dark:text-white">Funkcja sekwencji odpowiedzi</h2>
+                                    <div class="flex items-center gap-2">
+                                        <span class="mono text-gray-500 dark:text-gray-400 hidden xl:inline" data-uuid-text>{{ fn.uuid }}</span>
+                                        <form class="inline" method="post" action="{{ path('app_apk_editor_sequence_function_delete', {uuid: fn.uuid}) }}" onsubmit="return confirm('Usunąć tę funkcję sekwencji?');">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('delete_sequence_function') }}">
+                                            <button class="{{ btn_danger_sm }}" type="submit">Usuń funkcję</button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                {% set fn_form = sequence_function_forms[fn.uuid] %}
+                                {{ form_start(fn_form) }}
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        {{ form_row(fn_form.answerActionType) }}
+                                        {{ form_row(fn_form.message) }}
+                                    </div>
+
+                                    <div class="text-xs font-medium min-h-4" data-save-status></div>
+                                {{ form_end(fn_form) }}
+                            </div>
+
+                            <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-3">
+                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Odpowiedzi w sekwencji ({{ fn.answerSequences|length }})</h3>
+
+                                {% if fn.answerSequences is not empty %}
+                                    <ul class="divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                                        {% for seq in fn.answerSequences %}
+                                            <li class="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 dark:bg-gray-900/40">
+                                                <span class="text-sm text-gray-800 dark:text-gray-200">
+                                                    Pytanie #{{ seq.answer.question.position }} &rarr; <strong>{{ seq.answer.answerName }}</strong>
+                                                </span>
+                                                <form class="inline" method="post" action="{{ path('app_apk_editor_sequence_delete', {uuid: seq.uuid}) }}">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_sequence') }}">
+                                                    <button class="text-xs font-medium text-red-600 hover:underline dark:text-red-400" type="submit">Usuń</button>
+                                                </form>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">Brak przypisanych odpowiedzi w tej sekwencji.</p>
+                                {% endif %}
+
+                                {% if sequence_add_forms[fn.uuid] is defined %}
+                                    {% set seq_add_form = sequence_add_forms[fn.uuid] %}
+                                    {{ form_start(seq_add_form) }}
+                                        <div class="flex-1">
+                                            {{ form_widget(seq_add_form.answer) }}
+                                        </div>
+                                        <button class="{{ btn_primary_sm }} shrink-0" type="submit">Dodaj</button>
+                                    {{ form_end(seq_add_form) }}
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+
+                    {# Panel: Nowa funkcja sekwencji #}
+                    <div data-editor-panel="panel-add-fn" hidden>
+                        <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700 space-y-4">
+                            <h2 class="text-base font-semibold text-gray-900 dark:text-white pb-3 border-b border-gray-200 dark:border-gray-700">Nowa funkcja sekwencji</h2>
+                            {{ form_start(sequence_function_add_form) }}
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {{ form_row(sequence_function_add_form.answerActionType) }}
+                                    {{ form_row(sequence_function_add_form.message) }}
+                                </div>
+                                <button class="{{ btn_primary_sm }}" type="submit">Dodaj funkcję sekwencji</button>
+                            {{ form_end(sequence_function_add_form) }}
+                        </div>
+                    </div>
+                {% endif %}
+            </section>
+
+            <div
+                class="studio-resizer"
+                data-resizer="preview"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Zmień proporcję edytora i podglądu"
+                tabindex="0"
+                title="Przeciągnij, aby zmienić proporcję edycji i podglądu (dwuklik resetuje do 50/50)"
+            ></div>
+
+            {# Kolumna 3: Podgląd widgetu na żywo #}
+            <section class="studio-right" aria-label="Podgląd widgetu na żywo">
+                <button type="button" class="studio-collapsed-rail" data-layout-btn="split" title="Przywróć podział 50 / 50">
+                    <span>&laquo;</span>
+                    <span class="studio-rail-label">Podgląd</span>
+                </button>
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 bg-white text-gray-900 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-100">
+                    <div class="flex items-center gap-2">
+                        <strong class="text-xs uppercase tracking-wide">Podgląd widgetu</strong>
+                        <span class="bg-gray-100 text-gray-700 text-xs font-mono px-2 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300" id="preview-status-badge">LOADING</span>
+                        <code id="preview-uuid" class="mono text-xs" hidden></code>
+                    </div>
+                    <button class="{{ btn_secondary_sm }}" type="button" id="reload-preview-btn">Odśwież</button>
+                </div>
+
+                <iframe
+                    id="live-widget-iframe"
+                    class="studio-iframe"
+                    title="Podgląd widgetu APK"
+                    data-base-src="{{ preview_embed_url }}"
+                    src="{{ preview_embed_url }}&_r={{ 'now'|date('U') }}"
+                ></iframe>
+            </section>
+        </div>
+    </div>
+
+    <div class="saving-overlay" id="saving-overlay" hidden role="status" aria-live="assertive" aria-label="Zapisywanie zmian">
+        <div class="bg-white border border-gray-200 rounded-xl shadow-2xl px-8 py-6 flex flex-col items-center gap-3 dark:bg-gray-800 dark:border-gray-700">
+            <svg aria-hidden="true" class="w-8 h-8 text-gray-200 animate-spin dark:text-gray-600 fill-blue-600" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
+                <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
+            </svg>
+            <div class="text-sm font-semibold text-gray-900 dark:text-white" id="saving-overlay-text">Zapisywanie zmian...</div>
+        </div>
+    </div>
+
+    {% if survey %}
+        <div
+            id="migration-modal"
+            tabindex="-1"
+            aria-hidden="true"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-sm overflow-y-auto"
+        >
+            <div class="relative w-full max-w-5xl max-h-[90vh] flex flex-col bg-white rounded-xl shadow-2xl border border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+                <div class="flex items-start justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                            Wygeneruj plik migracji Doctrine · Taryfa {{ tariff_id }} ({{ source_type.label }})
+                        </h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Klasa <code class="font-mono">DoctrineMigrations\Version...</code> ustawi <code class="font-mono">expired_at</code> na obecnie aktywnym APK w docelowej bazie oraz doda całą nową ankietę z pytaniami, odpowiedziami i sekwencjami (z nowymi UUID).
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        data-close-migration-modal
+                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-700 dark:hover:text-white"
+                        aria-label="Zamknij"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                {{ form_start(migration_form) }}
+                    <div class="p-5 space-y-4 overflow-y-auto">
+                        <div class="p-3 text-sm text-red-800 border border-red-300 rounded-lg bg-red-50 dark:bg-gray-900 dark:text-red-400 dark:border-red-800" id="migration-error" hidden></div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {{ form_row(migration_form.previousExpiredAt) }}
+                            {{ form_row(migration_form.newStartedAt) }}
+                            {{ form_row(migration_form.newExpiredAt) }}
+                        </div>
+
+                        {{ form_row(migration_form.description) }}
+
+                        <div id="migration-preview-wrap" hidden>
+                            <div class="ide-code-window">
+                                <div class="ide-code-header">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="inline-flex rounded border border-gray-600 overflow-hidden" role="group" aria-label="Format podglądu">
+                                            <button
+                                                type="button"
+                                                data-preview-lang="php"
+                                                class="px-2 py-0.5 text-[11px] font-mono font-semibold bg-indigo-600 text-white"
+                                            >
+                                                PHP
+                                            </button>
+                                            <button
+                                                type="button"
+                                                data-preview-lang="sql"
+                                                class="px-2 py-0.5 text-[11px] font-mono font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700"
+                                            >
+                                                SQL
+                                            </button>
+                                        </div>
+                                        <code id="migration-filename" class="mono text-gray-200"></code>
+                                        <span id="migration-line-count" class="text-[11px] text-gray-400"></span>
+                                    </div>
+                                    <button
+                                        class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-gray-200 bg-gray-700 border border-gray-600 rounded hover:bg-gray-600"
+                                        type="button"
+                                        id="migration-copy-btn"
+                                    >
+                                        Kopiuj kod PHP
+                                    </button>
+                                </div>
+                                <div class="ide-code-scroll max-h-[48vh] overflow-auto bg-[#282c34]">
+                                    <table class="ide-code-table w-full border-collapse">
+                                        <tbody id="migration-code-rows"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 p-4 border-t border-gray-200 dark:border-gray-700">
+                        <button type="button" class="{{ btn_secondary_sm }}" data-close-migration-modal>Zamknij</button>
+                        <button type="button" class="{{ btn_secondary_sm }} text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-700" id="migration-preview-btn">Podgląd kodu</button>
+                        <button type="submit" name="format" value="sql" class="{{ btn_secondary_sm }} text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700">Pobierz plik .sql</button>
+                        <button type="submit" name="format" value="php" class="{{ btn_primary_sm }}">Pobierz plik .php</button>
+                    </div>
+                {{ form_end(migration_form) }}
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/languages/php.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/languages/sql.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. Layout toggle (editor / split / preview) + draggable column resizers
+            const studioSplit = document.getElementById('studio-split');
+            const layoutButtons = document.querySelectorAll('[data-layout-btn]');
+            const layoutKey = 'apk-editor-layout';
+            const treeWidthKey = 'apk-editor-tree-width';
+            const editorRatioKey = 'apk-editor-editor-ratio';
+            const DEFAULT_TREE_WIDTH = 270;
+            const MIN_TREE_WIDTH = 180;
+            const MAX_TREE_WIDTH = 480;
+            const DEFAULT_EDITOR_RATIO = 50;
+            const MIN_EDITOR_RATIO = 20;
+            const MAX_EDITOR_RATIO = 80;
+            let currentTreeWidth = DEFAULT_TREE_WIDTH;
+            let currentEditorRatio = DEFAULT_EDITOR_RATIO;
+
+            const ACTIVE_BTN_CLASSES = ['bg-blue-600', 'text-white', 'border-blue-600', 'dark:border-blue-600'];
+            const IDLE_BTN_CLASSES = ['bg-white', 'text-gray-700', 'hover:bg-gray-100', 'dark:bg-gray-700', 'dark:text-gray-200', 'dark:hover:bg-gray-600'];
+
+            function applyTreeWidth(px, persist) {
+                const clamped = Math.round(Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, px)));
+                currentTreeWidth = clamped;
+                if (studioSplit) {
+                    studioSplit.style.setProperty('--tree-width', clamped + 'px');
+                }
+                if (persist) {
+                    try {
+                        localStorage.setItem(treeWidthKey, String(clamped));
+                    } catch (e) {}
+                }
+            }
+
+            function applyEditorRatio(ratio, persist) {
+                const clamped = Math.round(Math.min(MAX_EDITOR_RATIO, Math.max(MIN_EDITOR_RATIO, ratio)) * 10) / 10;
+                currentEditorRatio = clamped;
+                if (studioSplit) {
+                    studioSplit.style.setProperty('--editor-fr', clamped + 'fr');
+                    studioSplit.style.setProperty('--preview-fr', (100 - clamped) + 'fr');
+                }
+                if (persist) {
+                    try {
+                        localStorage.setItem(editorRatioKey, String(clamped));
+                    } catch (e) {}
+                }
+            }
+
+            function applyLayout(mode) {
+                const resolved = ['split', 'editor', 'preview'].includes(mode) ? mode : 'split';
+                if (studioSplit) {
+                    studioSplit.dataset.layout = resolved;
+                }
+                layoutButtons.forEach((btn) => {
+                    if (btn.classList.contains('studio-collapsed-rail')) {
+                        return;
+                    }
+                    const isActive = btn.dataset.layoutBtn === resolved;
+                    ACTIVE_BTN_CLASSES.forEach((cls) => btn.classList.toggle(cls, isActive));
+                    IDLE_BTN_CLASSES.forEach((cls) => btn.classList.toggle(cls, !isActive));
+                });
+                try {
+                    localStorage.setItem(layoutKey, resolved);
+                } catch (e) {}
+            }
+
+            if (studioSplit) {
+                let initialLayout = 'split';
+                try {
+                    initialLayout = localStorage.getItem(layoutKey) || 'split';
+                    const savedTree = parseFloat(localStorage.getItem(treeWidthKey) || '');
+                    if (!Number.isNaN(savedTree)) {
+                        applyTreeWidth(savedTree, false);
+                    }
+                    const savedRatio = parseFloat(localStorage.getItem(editorRatioKey) || '');
+                    if (!Number.isNaN(savedRatio)) {
+                        applyEditorRatio(savedRatio, false);
+                    }
+                } catch (e) {}
+                applyLayout(initialLayout);
+
+                layoutButtons.forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const targetMode = btn.dataset.layoutBtn;
+                        if (targetMode === 'split' && studioSplit.dataset.layout === 'split' && !btn.classList.contains('studio-collapsed-rail')) {
+                            applyEditorRatio(DEFAULT_EDITOR_RATIO, true);
+                        }
+                        applyLayout(targetMode);
+                    });
+                });
+
+                document.querySelectorAll('.studio-resizer').forEach((handle) => {
+                    const kind = handle.dataset.resizer;
+
+                    handle.addEventListener('dblclick', () => {
+                        if (kind === 'tree') {
+                            applyTreeWidth(DEFAULT_TREE_WIDTH, true);
+                        } else if (kind === 'preview') {
+                            applyEditorRatio(DEFAULT_EDITOR_RATIO, true);
+                        }
+                    });
+
+                    handle.addEventListener('keydown', (event) => {
+                        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                            return;
+                        }
+                        event.preventDefault();
+                        const dir = event.key === 'ArrowRight' ? 1 : -1;
+                        if (kind === 'tree') {
+                            applyTreeWidth(currentTreeWidth + dir * 20, true);
+                        } else if (kind === 'preview') {
+                            applyEditorRatio(currentEditorRatio + dir * 3, true);
+                        }
+                    });
+
+                    handle.addEventListener('pointerdown', (event) => {
+                        if (event.button !== 0) {
+                            return;
+                        }
+                        event.preventDefault();
+                        handle.setPointerCapture(event.pointerId);
+                        handle.classList.add('is-dragging');
+                        document.body.classList.add('is-resizing');
+
+                        const onMove = (moveEvent) => {
+                            const rect = studioSplit.getBoundingClientRect();
+                            if (kind === 'tree') {
+                                applyTreeWidth(moveEvent.clientX - rect.left, false);
+                            } else if (kind === 'preview') {
+                                const resizersTotal = 12;
+                                const available = rect.width - currentTreeWidth - resizersTotal;
+                                if (available > 0) {
+                                    const editorPx = moveEvent.clientX - rect.left - currentTreeWidth - 6;
+                                    applyEditorRatio((editorPx / available) * 100, false);
+                                }
+                            }
+                        };
+
+                        const onUp = (upEvent) => {
+                            if (handle.hasPointerCapture(upEvent.pointerId)) {
+                                handle.releasePointerCapture(upEvent.pointerId);
+                            }
+                            handle.classList.remove('is-dragging');
+                            document.body.classList.remove('is-resizing');
+                            handle.removeEventListener('pointermove', onMove);
+                            handle.removeEventListener('pointerup', onUp);
+                            handle.removeEventListener('pointercancel', onUp);
+                            if (kind === 'tree') {
+                                applyTreeWidth(currentTreeWidth, true);
+                            } else if (kind === 'preview') {
+                                applyEditorRatio(currentEditorRatio, true);
+                            }
+                        };
+
+                        handle.addEventListener('pointermove', onMove);
+                        handle.addEventListener('pointerup', onUp);
+                        handle.addEventListener('pointercancel', onUp);
+                    });
+                });
+            }
+
+            // 2. Tree navigation (Column 1 -> Column 2)
+            const treePanelKey = 'apk-editor-panel:' + window.location.pathname;
+            const TREE_ACTIVE_CLASSES = ['bg-blue-50', 'text-blue-700', 'dark:bg-gray-700', 'dark:text-white', 'font-semibold'];
+            let activePanelId = null;
+
+            function selectPanel(panelId, scrollAnswerId) {
+                const target = document.querySelector('[data-editor-panel="' + panelId + '"]');
+                if (!target) {
+                    return false;
+                }
+                document.querySelectorAll('[data-editor-panel]').forEach((el) => {
+                    el.hidden = el !== target;
+                });
+                document.querySelectorAll('[data-tree-target]').forEach((btn) => {
+                    const isMainMatch = btn.dataset.treeTarget === panelId && !btn.dataset.scrollAnswer;
+                    const isAnswerMatch = scrollAnswerId && btn.dataset.scrollAnswer === scrollAnswerId;
+                    const active = Boolean(isAnswerMatch || (!scrollAnswerId && isMainMatch));
+                    TREE_ACTIVE_CLASSES.forEach((cls) => btn.classList.toggle(cls, active));
+                });
+                activePanelId = panelId;
+                try {
+                    sessionStorage.setItem(treePanelKey, panelId);
+                } catch (e) {}
+
+                if (scrollAnswerId) {
+                    const ansEl = document.getElementById(scrollAnswerId);
+                    if (ansEl) {
+                        ansEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }
+                return true;
+            }
+
+            document.querySelectorAll('[data-tree-target]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    selectPanel(btn.dataset.treeTarget, btn.dataset.scrollAnswer || null);
+                });
+            });
+
+            function resolveInitialPanel() {
+                const hash = window.location.hash.replace(/^#/, '');
+                if (hash.startsWith('question-')) {
+                    if (selectPanel('panel-' + hash)) { return; }
+                } else if (hash.startsWith('sequence-function-')) {
+                    if (selectPanel('panel-fn-' + hash.slice('sequence-function-'.length))) { return; }
+                } else if (hash === 'add-question') {
+                    if (selectPanel('panel-add-question')) { return; }
+                } else if (hash === 'survey-settings') {
+                    if (selectPanel('panel-survey')) { return; }
+                }
+
+                try {
+                    const savedPanel = sessionStorage.getItem(treePanelKey);
+                    if (savedPanel && selectPanel(savedPanel)) {
+                        return;
+                    }
+                } catch (e) {}
+
+                const firstQuestionPanel = document.querySelector('[data-editor-panel^="panel-question-"]');
+                if (firstQuestionPanel) {
+                    selectPanel(firstQuestionPanel.dataset.editorPanel);
+                    return;
+                }
+                selectPanel('panel-survey');
+            }
+            resolveInitialPanel();
+
+            // Live tree label sync when typing
+            document.querySelectorAll('form[data-question-form]').forEach((form) => {
+                const textarea = form.querySelector('[data-question-name-input]');
+                if (!textarea) { return; }
+                textarea.addEventListener('input', () => {
+                    const uuid = form.dataset.questionForm;
+                    const labelEl = document.querySelector('[data-question-label="' + uuid + '"]');
+                    if (labelEl) {
+                        labelEl.textContent = textarea.value.replace(/<[^>]+>/g, '').slice(0, 60) || '(bez treści)';
+                    }
+                });
+            });
+            document.querySelectorAll('form[data-answer-form]').forEach((form) => {
+                const input = form.querySelector('[data-answer-name-input]');
+                if (!input) { return; }
+                input.addEventListener('input', () => {
+                    const uuid = form.dataset.answerForm;
+                    const labelEl = document.querySelector('[data-answer-label="' + uuid + '"]');
+                    if (labelEl) {
+                        labelEl.textContent = input.value || '(bez treści)';
+                    }
+                });
+            });
+
+            // 3. Live widget iframe & postMessage status
+            const iframe = document.getElementById('live-widget-iframe');
+            const reloadBtn = document.getElementById('reload-preview-btn');
+            const statusBadge = document.getElementById('preview-status-badge');
+            const previewUuid = document.getElementById('preview-uuid');
+
+            function badgeClassesForState(state) {
+                if (state === 'received' || state === 'saved') {
+                    return 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300';
+                }
+                if (state === 'error') {
+                    return 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300';
+                }
+                if (state === 'ready' || state === 'saving') {
+                    return 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300';
+                }
+                if (state === 'pending') {
+                    return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300';
+                }
+                return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
+            }
+
+            function reloadWidgetPreview() {
+                if (!iframe) { return; }
+                if (statusBadge) {
+                    statusBadge.textContent = 'RELOADING';
+                    statusBadge.className = 'text-xs font-mono px-2 py-0.5 rounded ' + badgeClassesForState('loading');
+                }
+                if (previewUuid) {
+                    previewUuid.hidden = true;
+                }
+                const base = iframe.dataset.baseSrc;
+                const sep = base.includes('?') ? '&' : '?';
+                iframe.src = base + sep + '_r=' + Date.now();
+            }
+
+            if (reloadBtn) {
+                reloadBtn.addEventListener('click', reloadWidgetPreview);
+            }
+
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin || !event.data || event.data.source !== 'tuz-apk-preview') {
+                    return;
+                }
+                if (event.data.type === 'status' && statusBadge) {
+                    statusBadge.textContent = event.data.badgeText;
+                    statusBadge.title = event.data.message || '';
+                    statusBadge.className = 'text-xs font-mono px-2 py-0.5 rounded ' + badgeClassesForState(event.data.state);
+                }
+                if (event.data.type === 'apkUuid' && previewUuid) {
+                    previewUuid.textContent = 'apkUuid: ' + event.data.apkUuid;
+                    previewUuid.hidden = false;
+                }
+            });
+
+            // 4. Save on Enter / Ctrl+S + dimmed loader + UUID remap
+            const autosaveIndicator = document.getElementById('autosave-indicator');
+            const crudSurveyLink = document.getElementById('crud-survey-link');
+            const surveyVersionSelect = document.getElementById('survey-version-select');
+            const savingOverlay = document.getElementById('saving-overlay');
+
+            function setSavingOverlayVisible(visible) {
+                if (savingOverlay) {
+                    savingOverlay.hidden = !visible;
+                }
+            }
+
+            function setGlobalAutosaveBadge(state, text) {
+                if (!autosaveIndicator) { return; }
+                autosaveIndicator.className = 'text-xs font-medium px-2.5 py-0.5 rounded ' + badgeClassesForState(state);
+                autosaveIndicator.textContent = text;
+            }
+
+            function replaceUuids(str, entries) {
+                let out = str;
+                for (const [oldUuid, newUuid] of entries) {
+                    if (out.includes(oldUuid)) {
+                        out = out.replaceAll(oldUuid, newUuid);
+                    }
+                }
+                return out;
+            }
+
+            function applyUuidMap(data) {
+                const uuidMap = data.uuidMap || {};
+                const entries = Object.entries(uuidMap);
+                if (entries.length === 0) {
+                    return;
+                }
+
+                document.querySelectorAll('form[action]').forEach((form) => {
+                    form.setAttribute('action', replaceUuids(form.getAttribute('action') || '', entries));
+                });
+
+                document.querySelectorAll('[data-editor-panel]').forEach((el) => {
+                    el.dataset.editorPanel = replaceUuids(el.dataset.editorPanel, entries);
+                });
+                document.querySelectorAll('[data-tree-target]').forEach((btn) => {
+                    btn.dataset.treeTarget = replaceUuids(btn.dataset.treeTarget, entries);
+                    if (btn.dataset.scrollAnswer) {
+                        btn.dataset.scrollAnswer = replaceUuids(btn.dataset.scrollAnswer, entries);
+                    }
+                });
+                document.querySelectorAll('[data-question-form]').forEach((el) => {
+                    el.dataset.questionForm = replaceUuids(el.dataset.questionForm, entries);
+                });
+                document.querySelectorAll('[data-question-label]').forEach((el) => {
+                    el.dataset.questionLabel = replaceUuids(el.dataset.questionLabel, entries);
+                });
+                document.querySelectorAll('[data-answer-form]').forEach((el) => {
+                    el.dataset.answerForm = replaceUuids(el.dataset.answerForm, entries);
+                });
+                document.querySelectorAll('[data-answer-label]').forEach((el) => {
+                    el.dataset.answerLabel = replaceUuids(el.dataset.answerLabel, entries);
+                });
+                document.querySelectorAll('[id^="answer-"]').forEach((el) => {
+                    el.id = replaceUuids(el.id, entries);
+                });
+
+                if (activePanelId) {
+                    activePanelId = replaceUuids(activePanelId, entries);
+                    try {
+                        sessionStorage.setItem(treePanelKey, activePanelId);
+                    } catch (e) {}
+                }
+
+                document.querySelectorAll('select[data-uuid-options] option').forEach((opt) => {
+                    if (opt.value && uuidMap[opt.value]) {
+                        opt.value = uuidMap[opt.value];
+                    }
+                });
+
+                document.querySelectorAll('[data-uuid-text]').forEach((el) => {
+                    const current = el.textContent.trim();
+                    if (uuidMap[current]) {
+                        el.textContent = uuidMap[current];
+                    }
+                });
+
+                if (crudSurveyLink && data.crudUrl) {
+                    crudSurveyLink.setAttribute('href', data.crudUrl);
+                }
+
+                if (surveyVersionSelect && data.surveyUuid) {
+                    const existingOption = Array.from(surveyVersionSelect.options).find((o) => o.value === data.surveyUuid);
+                    if (!existingOption) {
+                        const prevSelected = surveyVersionSelect.options[surveyVersionSelect.selectedIndex];
+                        if (prevSelected && prevSelected.textContent.startsWith('Aktywna')) {
+                            prevSelected.textContent = prevSelected.textContent.replace('Aktywna (1)', 'Nieaktywna (0)');
+                        }
+                        const opt = document.createElement('option');
+                        opt.value = data.surveyUuid;
+                        opt.textContent = 'Aktywna (1) · ' + (data.createdAt || '');
+                        surveyVersionSelect.insertBefore(opt, surveyVersionSelect.firstChild);
+                    }
+                    surveyVersionSelect.value = data.surveyUuid;
+                }
+
+                if (data.editorUrl && window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', data.editorUrl);
+                }
+            }
+
+            const ajaxSaveForms = Array.from(document.querySelectorAll('form[data-ajax-save]'));
+            const ajaxValidationError = document.getElementById('ajax-validation-error');
+            const sampleCompletingPathEl = document.getElementById('sample-completing-path');
+            const saveQueue = [];
+            let isSaving = false;
+
+            function showAjaxValidationError(errors, fallbackMessage) {
+                if (!ajaxValidationError) { return; }
+                const list = Array.isArray(errors) && errors.length > 0
+                    ? errors
+                    : [fallbackMessage || 'Błąd walidacji zapisu'];
+                ajaxValidationError.innerHTML = '';
+                const heading = document.createElement('div');
+                heading.className = 'font-semibold';
+                heading.textContent = 'Zapis zablokowany przez walidator ścieżki APK:';
+                ajaxValidationError.appendChild(heading);
+
+                const ul = document.createElement('ul');
+                ul.className = 'list-disc ms-4 space-y-0.5';
+                list.forEach((msg) => {
+                    const li = document.createElement('li');
+                    li.textContent = msg;
+                    ul.appendChild(li);
+                });
+                ajaxValidationError.appendChild(ul);
+                ajaxValidationError.hidden = false;
+                ajaxValidationError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            function hideAjaxValidationError() {
+                if (ajaxValidationError) {
+                    ajaxValidationError.hidden = true;
+                    ajaxValidationError.innerHTML = '';
+                }
+            }
+
+            async function flushSaveQueue() {
+                if (isSaving || saveQueue.length === 0) {
+                    return;
+                }
+                isSaving = true;
+                setSavingOverlayVisible(true);
+                const form = saveQueue.shift();
+                const statusEl = form.querySelector('[data-save-status]');
+
+                setGlobalAutosaveBadge('saving', 'Zapisywanie...');
+                if (statusEl) {
+                    statusEl.className = 'text-xs font-medium text-blue-600 dark:text-blue-400';
+                    statusEl.textContent = 'Zapisywanie...';
+                }
+
+                try {
+                    const response = await fetch(form.getAttribute('action'), {
+                        method: 'POST',
+                        body: new FormData(form),
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                        },
+                    });
+                    const data = await response.json();
+
+                    if (response.ok && data.ok) {
+                        hideAjaxValidationError();
+                        applyUuidMap(data);
+                        if (sampleCompletingPathEl && data.sampleCompletingPath) {
+                            sampleCompletingPathEl.textContent = data.sampleCompletingPath;
+                        }
+                        if (statusEl) {
+                            statusEl.className = 'text-xs font-medium text-green-600 dark:text-green-400';
+                            statusEl.textContent = 'Zapisano (' + new Date().toLocaleTimeString('pl-PL') + ')';
+                        }
+                        if (saveQueue.length === 0) {
+                            setGlobalAutosaveBadge('saved', 'Zapisano');
+                            reloadWidgetPreview();
+                        }
+                    } else {
+                        setGlobalAutosaveBadge('error', 'Zapis zablokowany');
+                        showAjaxValidationError(data.errors, data.message);
+                        if (statusEl) {
+                            statusEl.className = 'text-xs font-medium text-red-600 dark:text-red-400';
+                            statusEl.textContent = data.message || 'Błąd zapisu';
+                        }
+                    }
+                } catch (err) {
+                    setGlobalAutosaveBadge('error', 'Błąd połączenia');
+                    if (statusEl) {
+                        statusEl.className = 'text-xs font-medium text-red-600 dark:text-red-400';
+                        statusEl.textContent = 'Błąd połączenia podczas zapisu';
+                    }
+                } finally {
+                    isSaving = false;
+                    if (saveQueue.length > 0) {
+                        flushSaveQueue();
+                    } else {
+                        setSavingOverlayVisible(false);
+                    }
+                }
+            }
+
+            function enqueueSave(form) {
+                if (!saveQueue.includes(form)) {
+                    saveQueue.push(form);
+                }
+                flushSaveQueue();
+            }
+
+            function markFormDirty(form) {
+                const statusEl = form.querySelector('[data-save-status]');
+                if (statusEl) {
+                    statusEl.className = 'text-xs font-medium text-amber-600 dark:text-amber-400';
+                    statusEl.textContent = 'Niezapisane zmiany — naciśnij Enter, aby zapisać';
+                }
+                setGlobalAutosaveBadge('pending', 'Niezapisane zmiany · Enter');
+            }
+
+            ajaxSaveForms.forEach((form) => {
+                form.addEventListener('input', () => markFormDirty(form));
+                form.addEventListener('change', () => markFormDirty(form));
+                form.addEventListener('keydown', (event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                        event.preventDefault();
+                        if (!isSaving && form.reportValidity()) {
+                            enqueueSave(form);
+                        }
+                        return;
+                    }
+                    if (event.key !== 'Enter' || event.isComposing) {
+                        return;
+                    }
+                    if (isSaving) {
+                        event.preventDefault();
+                        return;
+                    }
+                    const target = event.target;
+                    if (!(target instanceof HTMLElement)) {
+                        return;
+                    }
+                    if (target.tagName === 'TEXTAREA') {
+                        if (event.shiftKey) {
+                            return;
+                        }
+                        event.preventDefault();
+                        if (form.reportValidity()) {
+                            enqueueSave(form);
+                        }
+                        return;
+                    }
+                    if (target.tagName === 'INPUT') {
+                        event.preventDefault();
+                        if (form.reportValidity()) {
+                            enqueueSave(form);
+                        }
+                        return;
+                    }
+                    if (target.tagName === 'SELECT') {
+                        window.setTimeout(() => {
+                            if (form.reportValidity()) {
+                                enqueueSave(form);
+                            }
+                        }, 0);
+                    }
+                });
+                form.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    if (form.reportValidity()) {
+                        enqueueSave(form);
+                    }
+                });
+            });
+
+            document.querySelectorAll('.studio-editor form[method="post"]:not([data-ajax-save])').forEach((form) => {
+                form.addEventListener('submit', () => {
+                    setSavingOverlayVisible(true);
+                });
+            });
+
+            // 5. Migration modal (Flowbite modal)
+            const migrationModal = document.getElementById('migration-modal');
+            const openMigrationBtn = document.getElementById('open-migration-modal-btn');
+            const closeMigrationBtns = document.querySelectorAll('[data-close-migration-modal]');
+            const migrationForm = document.getElementById('migration-form');
+            const prevExpiredInput = migrationForm ? migrationForm.querySelector('[data-migration-prev-expired]') : null;
+            const newStartedInput = migrationForm ? migrationForm.querySelector('[data-migration-new-started]') : null;
+            const previewBtn = document.getElementById('migration-preview-btn');
+            const previewWrap = document.getElementById('migration-preview-wrap');
+            const migrationCodeRows = document.getElementById('migration-code-rows');
+            const migrationLineCount = document.getElementById('migration-line-count');
+            const migrationFilename = document.getElementById('migration-filename');
+            const migrationError = document.getElementById('migration-error');
+            const migrationCopyBtn = document.getElementById('migration-copy-btn');
+            const previewLangButtons = document.querySelectorAll('[data-preview-lang]');
+            let previewData = {
+                php: { filename: '', code: '' },
+                sql: { filename: '', code: '' },
+            };
+            let activePreviewLang = 'php';
+
+            function escapeHtml(text) {
+                return text
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;');
+            }
+
+            function splitHighlightedLines(html) {
+                const rawLines = html.split('\n');
+                const openTags = [];
+                return rawLines.map((line) => {
+                    const prefix = openTags.join('');
+                    const tagRegex = /<\/?span(?:\s[^>]*)?>/g;
+                    let match;
+                    while ((match = tagRegex.exec(line)) !== null) {
+                        if (match[0].startsWith('</')) {
+                            openTags.pop();
+                        } else {
+                            openTags.push(match[0]);
+                        }
+                    }
+                    const suffix = '</span>'.repeat(openTags.length);
+                    return prefix + line + suffix;
+                });
+            }
+
+            function renderHighlightedCode(lang) {
+                if (!migrationCodeRows) { return; }
+                activePreviewLang = lang === 'sql' ? 'sql' : 'php';
+                const entry = previewData[activePreviewLang];
+                const normalized = String(entry.code || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^\n+/, '').replace(/\n$/, '');
+                const highlighted = window.hljs
+                    ? window.hljs.highlight(normalized, { language: activePreviewLang }).value
+                    : escapeHtml(normalized);
+                const lines = splitHighlightedLines(highlighted);
+
+                if (migrationFilename) {
+                    migrationFilename.textContent = entry.filename;
+                }
+                if (migrationLineCount) {
+                    migrationLineCount.textContent = lines.length + ' linii';
+                }
+                if (migrationCopyBtn) {
+                    migrationCopyBtn.textContent = activePreviewLang === 'sql' ? 'Kopiuj kod SQL' : 'Kopiuj kod PHP';
+                }
+                previewLangButtons.forEach((btn) => {
+                    const isActive = btn.dataset.previewLang === activePreviewLang;
+                    btn.className = isActive
+                        ? 'px-2 py-0.5 text-[11px] font-mono font-semibold bg-indigo-600 text-white'
+                        : 'px-2 py-0.5 text-[11px] font-mono font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700';
+                });
+
+                const rowsHtml = lines.map((lineHtml, index) => {
+                    const content = lineHtml === '' ? ' ' : lineHtml;
+                    return '<tr><td class="ide-ln">' + (index + 1) + '</td><td class="ide-lc">' + content + '</td></tr>';
+                }).join('');
+                migrationCodeRows.innerHTML = rowsHtml;
+            }
+
+            previewLangButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    renderHighlightedCode(btn.dataset.previewLang);
+                });
+            });
+
+            function openMigrationModal() {
+                if (!migrationModal) { return; }
+                migrationModal.classList.remove('hidden');
+                migrationModal.setAttribute('aria-hidden', 'false');
+            }
+
+            function closeMigrationModal() {
+                if (!migrationModal) { return; }
+                migrationModal.classList.add('hidden');
+                migrationModal.setAttribute('aria-hidden', 'true');
+            }
+
+            if (openMigrationBtn) {
+                openMigrationBtn.addEventListener('click', openMigrationModal);
+            }
+            closeMigrationBtns.forEach((btn) => {
+                btn.addEventListener('click', closeMigrationModal);
+            });
+            if (migrationModal) {
+                migrationModal.addEventListener('click', (event) => {
+                    if (event.target === migrationModal) {
+                        closeMigrationModal();
+                    }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && !migrationModal.classList.contains('hidden')) {
+                        closeMigrationModal();
+                    }
+                });
+            }
+
+            if (prevExpiredInput && newStartedInput) {
+                let startManuallyEdited = false;
+                newStartedInput.addEventListener('input', () => {
+                    startManuallyEdited = true;
+                });
+                prevExpiredInput.addEventListener('change', () => {
+                    if (startManuallyEdited || !prevExpiredInput.value) {
+                        return;
+                    }
+                    const dt = new Date(prevExpiredInput.value);
+                    if (Number.isNaN(dt.getTime())) {
+                        return;
+                    }
+                    dt.setSeconds(dt.getSeconds() + 1);
+                    const pad = (n) => String(n).padStart(2, '0');
+                    newStartedInput.value = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate())
+                        + 'T' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + ':' + pad(dt.getSeconds());
+                });
+            }
+
+            if (previewBtn && migrationForm) {
+                previewBtn.addEventListener('click', async () => {
+                    if (migrationError) {
+                        migrationError.hidden = true;
+                    }
+                    previewBtn.disabled = true;
+                    previewBtn.textContent = 'Generowanie...';
+
+                    try {
+                        const body = new FormData(migrationForm);
+                        body.set('mode', 'preview');
+
+                        const response = await fetch(migrationForm.getAttribute('action'), {
+                            method: 'POST',
+                            body,
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json',
+                            },
+                        });
+                        const data = await response.json();
+
+                        if (response.ok && data.ok) {
+                            previewData = {
+                                php: {
+                                    filename: 'migrations/' + data.filename,
+                                    code: String(data.code || ''),
+                                },
+                                sql: {
+                                    filename: data.sqlFilename || 'migration.sql',
+                                    code: String(data.sqlCode || ''),
+                                },
+                            };
+                            renderHighlightedCode(activePreviewLang);
+                            previewWrap.hidden = false;
+                            previewWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        } else {
+                            migrationError.textContent = data.message || 'Nie udało się wygenerować migracji.';
+                            migrationError.hidden = false;
+                        }
+                    } catch (err) {
+                        migrationError.textContent = 'Błąd połączenia podczas generowania migracji.';
+                        migrationError.hidden = false;
+                    } finally {
+                        previewBtn.disabled = false;
+                        previewBtn.textContent = 'Podgląd kodu';
+                    }
+                });
+            }
+
+            if (migrationCopyBtn) {
+                migrationCopyBtn.addEventListener('click', () => {
+                    const code = previewData[activePreviewLang]?.code || '';
+                    if (!code || !navigator.clipboard) {
+                        return;
+                    }
+                    const defaultLabel = activePreviewLang === 'sql' ? 'Kopiuj kod SQL' : 'Kopiuj kod PHP';
+                    navigator.clipboard.writeText(code).then(() => {
+                        migrationCopyBtn.textContent = 'Skopiowano';
+                        window.setTimeout(() => {
+                            migrationCopyBtn.textContent = defaultLabel;
+                        }, 1500);
+                    });
+                });
+            }
+        });
+    </script>
+{% endblock %}

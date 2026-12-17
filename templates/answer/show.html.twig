@@ -1,0 +1,61 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}Odpowiedź {{ answer.uuid }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Szczegóły odpowiedzi</h1>
+        <div class="flex flex-wrap gap-2">
+            <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_index') }}">Lista odpowiedzi</a>
+            <a class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_answer_edit', {uuid: answer.uuid}) }}">Edytuj</a>
+            <form class="inline" method="post" action="{{ path('app_answer_delete', {uuid: answer.uuid}) }}" onsubmit="return confirm('Czy na pewno usunąć tę odpowiedź?');">
+                <button class="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30" type="submit">Usuń</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 dark:bg-gray-800 dark:border-gray-700">
+        <dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">UUID</dt>
+                <dd class="mono mt-1">{{ answer.uuid }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Pytanie</dt>
+                <dd class="mt-1">
+                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_question_show', {uuid: answer.question.uuid}) }}">
+                        #{{ answer.question.position }} {{ answer.question.questionName|striptags|slice(0, 120) }}
+                    </a>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Treść odpowiedzi</dt>
+                <dd class="mt-1 font-medium text-gray-900 dark:text-white">{{ answer.answerName }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Pozycja</dt>
+                <dd class="mt-1 mono">{{ answer.position }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Typ akcji</dt>
+                <dd class="mt-1"><span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-blue-900/50 dark:text-blue-300">{{ answer.answerActionType.label }}</span></dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Następne pytanie</dt>
+                <dd class="mt-1">
+                    {% if answer.nextQuestion %}
+                        <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_question_show', {uuid: answer.nextQuestion.uuid}) }}">
+                            #{{ answer.nextQuestion.position }} {{ answer.nextQuestion.questionName|striptags|slice(0, 120) }}
+                        </a>
+                    {% else %}
+                        <span class="text-gray-500 dark:text-gray-400">brak</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="md:col-span-2 lg:col-span-3">
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Komunikat</dt>
+                <dd class="mt-1">{{ answer.message ?? 'brak' }}</dd>
+            </div>
+        </dl>
+    </div>
+{% endblock %}

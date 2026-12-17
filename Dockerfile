@@ -18,6 +18,7 @@ RUN <<-EOF
 	install-php-extensions \
 		@composer \
 		intl \
+		pdo_pgsql \
 		zip
 	rm -rf /var/lib/apt/lists/*
 EOF

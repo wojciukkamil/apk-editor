@@ -1,0 +1,85 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}Funkcja sekwencji {{ function.uuid }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Szczegóły funkcji sekwencji</h1>
+        <div class="flex flex-wrap gap-2">
+            <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_function_index') }}">Lista funkcji</a>
+            <a class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_answer_sequence_function_edit', {uuid: function.uuid}) }}">Edytuj</a>
+            <form class="inline" method="post" action="{{ path('app_answer_sequence_function_delete', {uuid: function.uuid}) }}" onsubmit="return confirm('Czy na pewno usunąć tę funkcję sekwencji?');">
+                <button class="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30" type="submit">Usuń</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 mb-5 dark:bg-gray-800 dark:border-gray-700">
+        <dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">UUID</dt>
+                <dd class="mono mt-1">{{ function.uuid }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Ankieta</dt>
+                <dd class="mt-1">
+                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_survey_show', {uuid: function.survey.uuid}) }}">
+                        Taryfa {{ function.survey.tariffId }} / {{ function.survey.sourceType.label }}
+                    </a>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Typ akcji</dt>
+                <dd class="mt-1">
+                    {% if function.answerActionType %}
+                        <span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-blue-900/50 dark:text-blue-300">{{ function.answerActionType.label }}</span>
+                    {% else %}
+                        <span class="text-gray-500 dark:text-gray-400">brak</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Komunikat</dt>
+                <dd class="mt-1">{{ function.message ?? 'brak' }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden dark:bg-gray-800 dark:border-gray-700">
+        <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h2 class="font-semibold text-gray-900 dark:text-white">Powiązane sekwencje odpowiedzi ({{ function.answerSequences|length }})</h2>
+            <a class="px-2.5 py-1 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_answer_sequence_new', {function: function.uuid}) }}">Dodaj sekwencję</a>
+        </div>
+        {% if function.answerSequences is empty %}
+            <div class="p-5 text-sm text-gray-500 dark:text-gray-400">Brak powiązanych sekwencji odpowiedzi.</div>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-700 dark:text-gray-300">
+                    <thead class="text-xs uppercase bg-gray-50 text-gray-600 dark:bg-gray-700/60 dark:text-gray-400">
+                        <tr>
+                            <th class="px-4 py-3">UUID</th>
+                            <th class="px-4 py-3">Odpowiedź</th>
+                            <th class="px-4 py-3 text-right">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {% for seq in function.answerSequences %}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                                <td class="px-4 py-2.5 mono text-gray-500 dark:text-gray-400">{{ seq.uuid }}</td>
+                                <td class="px-4 py-2.5">
+                                    <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ path('app_answer_show', {uuid: seq.answer.uuid}) }}">
+                                        {{ seq.answer.answerName }} (pytanie #{{ seq.answer.question.position }})
+                                    </a>
+                                </td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_show', {uuid: seq.uuid}) }}">Podgląd</a>
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_edit', {uuid: seq.uuid}) }}">Edytuj</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

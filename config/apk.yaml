@@ -1,4 +1,7 @@
 parameters:
+    env(APK_WIDGET_BASE_URL): 'http://localhost:4214'
+    apk.widget_base_url: '%env(APK_WIDGET_BASE_URL)%'
+
     apk.default_variants:
         - SOBOL
         - DIRECT

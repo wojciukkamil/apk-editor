@@ -1,0 +1,140 @@
+{% extends 'crud/layout.html.twig' %}
+
+{% block title %}Ankieta {{ survey.uuid }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Szczegóły ankiety</h1>
+        <div class="flex flex-wrap gap-2">
+            <a class="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_survey_index') }}">Lista ankiet</a>
+            <a class="px-3 py-1.5 text-xs font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 dark:bg-gray-800 dark:text-blue-400 dark:border-blue-700 dark:hover:bg-gray-700" href="{{ path('app_apk_editor', {tariffId: survey.tariffId, sourceType: survey.sourceType.name, survey: survey.uuid}) }}">Edytor na żywo</a>
+            <a class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_survey_edit', {uuid: survey.uuid}) }}">Edytuj</a>
+            <form class="inline" method="post" action="{{ path('app_survey_delete', {uuid: survey.uuid}) }}" onsubmit="return confirm('Czy na pewno usunąć tę ankietę?');">
+                <button class="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/30" type="submit">Usuń</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 mb-5 dark:bg-gray-800 dark:border-gray-700">
+        <dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">UUID</dt>
+                <dd class="mono mt-1 text-gray-900 dark:text-gray-100">{{ survey.uuid }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Taryfa</dt>
+                <dd class="mt-1 font-semibold text-gray-900 dark:text-white">{{ survey.tariffId }}{% if tariff %} ({{ tariff.name }}){% endif %}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Typ źródła</dt>
+                <dd class="mt-1"><span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-blue-900/50 dark:text-blue-300">{{ survey.sourceType.label }}</span></dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Status</dt>
+                <dd class="mt-1"><span class="text-xs font-medium px-2 py-0.5 rounded {{ survey.status.value == 1 ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' }}">{{ survey.status.label }}</span></dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Rozpoczęcie</dt>
+                <dd class="mt-1">{{ survey.startedAt|date('Y-m-d H:i:s') }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Wygaśnięcie</dt>
+                <dd class="mt-1">{{ survey.expiredAt|date('Y-m-d H:i:s') }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Utworzono</dt>
+                <dd class="mt-1">{{ survey.createdAt|date('Y-m-d H:i:s') }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">URL RODO</dt>
+                <dd class="mt-1 break-all">
+                    {% if survey.personalDataProcessingUrl %}
+                        <a class="text-blue-600 hover:underline dark:text-blue-400" href="{{ survey.personalDataProcessingUrl }}" target="_blank" rel="noopener">{{ survey.personalDataProcessingUrl }}</a>
+                    {% else %}
+                        <span class="text-gray-500 dark:text-gray-400">brak</span>
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden mb-5 dark:bg-gray-800 dark:border-gray-700">
+        <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h2 class="font-semibold text-gray-900 dark:text-white">Pytania ({{ survey.questions|length }})</h2>
+            <a class="px-2.5 py-1 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_question_new', {survey: survey.uuid}) }}">Dodaj pytanie</a>
+        </div>
+        {% if survey.questions is empty %}
+            <div class="p-5 text-sm text-gray-500 dark:text-gray-400">Brak pytań w tej ankiecie.</div>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-700 dark:text-gray-300">
+                    <thead class="text-xs uppercase bg-gray-50 text-gray-600 dark:bg-gray-700/60 dark:text-gray-400">
+                        <tr>
+                            <th class="px-4 py-3">Pozycja</th>
+                            <th class="px-4 py-3">Treść</th>
+                            <th class="px-4 py-3">Typ</th>
+                            <th class="px-4 py-3">Odpowiedzi</th>
+                            <th class="px-4 py-3 text-right">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {% for question in survey.questions %}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                                <td class="px-4 py-2.5 mono">{{ question.position }}</td>
+                                <td class="px-4 py-2.5">{{ question.questionName|striptags|slice(0, 120) }}</td>
+                                <td class="px-4 py-2.5"><span class="bg-gray-100 text-gray-700 text-xs font-mono px-2 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300">{{ question.questionType.name }}</span></td>
+                                <td class="px-4 py-2.5">{{ question.answers|length }}</td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_question_show', {uuid: question.uuid}) }}">Podgląd</a>
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_question_edit', {uuid: question.uuid}) }}">Edytuj</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden dark:bg-gray-800 dark:border-gray-700">
+        <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h2 class="font-semibold text-gray-900 dark:text-white">Funkcje sekwencji odpowiedzi ({{ survey.answerSequenceFunctions|length }})</h2>
+            <a class="px-2.5 py-1 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700" href="{{ path('app_answer_sequence_function_new', {survey: survey.uuid}) }}">Dodaj funkcję</a>
+        </div>
+        {% if survey.answerSequenceFunctions is empty %}
+            <div class="p-5 text-sm text-gray-500 dark:text-gray-400">Brak funkcji sekwencji w tej ankiecie.</div>
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-700 dark:text-gray-300">
+                    <thead class="text-xs uppercase bg-gray-50 text-gray-600 dark:bg-gray-700/60 dark:text-gray-400">
+                        <tr>
+                            <th class="px-4 py-3">UUID</th>
+                            <th class="px-4 py-3">Typ akcji</th>
+                            <th class="px-4 py-3">Komunikat</th>
+                            <th class="px-4 py-3 text-right">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {% for fn in survey.answerSequenceFunctions %}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                                <td class="px-4 py-2.5 mono text-gray-500 dark:text-gray-400">{{ fn.uuid }}</td>
+                                <td class="px-4 py-2.5">
+                                    {% if fn.answerActionType %}
+                                        <span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded dark:bg-blue-900/50 dark:text-blue-300">{{ fn.answerActionType.name }}</span>
+                                    {% else %}
+                                        <span class="text-gray-500 dark:text-gray-400">brak</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-2.5">{{ fn.message ?? '—' }}</td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_function_show', {uuid: fn.uuid}) }}">Podgląd</a>
+                                    <a class="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600" href="{{ path('app_answer_sequence_function_edit', {uuid: fn.uuid}) }}">Edytuj</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

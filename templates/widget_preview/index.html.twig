@@ -1,0 +1,209 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Podgląd APK — Taryfa {{ tariff_id }} ({{ source_type.label }}){% endblock %}
+
+{% block html_class %}{{ embed ? '' : 'dark' }}{% endblock %}
+
+{% block framework_stylesheets %}
+    {% if not embed %}
+        {{ parent() }}
+    {% else %}
+        <style>
+            html, body {
+                margin: 0;
+                padding: 0;
+                background: #ffffff;
+                color: #111111;
+            }
+            .embed-stage {
+                min-height: 100vh;
+                padding: 1.25rem;
+                background: #ffffff;
+                color: #111111;
+            }
+        </style>
+    {% endif %}
+{% endblock %}
+
+{% block framework_javascripts %}
+    {% if not embed %}
+        {{ parent() }}
+    {% endif %}
+{% endblock %}
+
+{% block layout %}
+    {% if embed %}
+        <div
+            class="embed-stage"
+            id="widget-stage"
+            data-script-url="{{ script_url }}"
+            data-angular-base-url="{{ angular_base_url }}"
+            data-embed="1"
+        >
+            <tuz-apk-manager></tuz-apk-manager>
+        </div>
+    {% else %}
+        <div class="fullscreen-shell">
+            <header class="sticky top-0 z-30 bg-white border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600"
+                        href="{{ path('app_dashboard') }}"
+                    >
+                        &larr; Powrót do listy
+                    </a>
+                    <span class="font-semibold text-sm text-gray-900 dark:text-white">
+                        Taryfa {{ tariff_id }}{% if tariff %} · {{ tariff.name }}{% endif %}
+                    </span>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-mono font-medium px-2 py-0.5 rounded border border-blue-200 dark:bg-blue-900/50 dark:text-blue-300 dark:border-blue-800">
+                        {{ source_type.label }}
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 ms-auto">
+                    <span class="bg-gray-100 text-gray-700 text-xs font-mono px-2 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300" id="status-badge">LOADING</span>
+                    <span id="uuid-wrap" class="inline-flex items-center gap-2" hidden>
+                        <code id="uuid-value" class="mono text-xs text-gray-800 dark:text-gray-200"></code>
+                        <button
+                            class="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600"
+                            type="button"
+                            id="copy-uuid-button"
+                        >
+                            Kopiuj
+                        </button>
+                    </span>
+                    <a
+                        class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                        href="{{ path('app_apk_editor', {tariffId: tariff_id, sourceType: source_type.name}) }}"
+                    >
+                        Edytuj APK
+                    </a>
+                    <button
+                        class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600"
+                        type="button"
+                        onclick="window.location.reload()"
+                    >
+                        Odśwież
+                    </button>
+                </div>
+            </header>
+
+            <main
+                class="fullscreen-stage"
+                id="widget-stage"
+                data-script-url="{{ script_url }}"
+                data-angular-base-url="{{ angular_base_url }}"
+                data-embed="0"
+            >
+                <tuz-apk-manager></tuz-apk-manager>
+            </main>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const widgetStage = document.getElementById('widget-stage');
+            const isEmbed = widgetStage.dataset.embed === '1';
+            const statusBadge = document.getElementById('status-badge');
+            const uuidWrap = document.getElementById('uuid-wrap');
+            const uuidValue = document.getElementById('uuid-value');
+            const copyUuidButton = document.getElementById('copy-uuid-button');
+
+            function notifyParent(payload) {
+                if (isEmbed && window.parent && window.parent !== window) {
+                    window.parent.postMessage(Object.assign({ source: 'tuz-apk-preview' }, payload), window.location.origin);
+                }
+            }
+
+            function setStatus(state, badgeText, message) {
+                if (statusBadge) {
+                    statusBadge.textContent = badgeText;
+                    statusBadge.title = message;
+                    const colorClass = state === 'received'
+                        ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
+                        : state === 'error'
+                            ? 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'
+                            : state === 'ready'
+                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300'
+                                : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
+                    statusBadge.className = 'text-xs font-mono px-2 py-0.5 rounded ' + colorClass;
+                }
+                notifyParent({ type: 'status', state, badgeText, message });
+            }
+
+            function showApkUuid(apkUuid) {
+                const text = String(apkUuid);
+                if (uuidValue && uuidWrap) {
+                    uuidValue.textContent = text;
+                    uuidWrap.hidden = false;
+                }
+                setStatus('received', 'APK_UUID', 'Odebrano apkUuid: ' + text);
+                notifyParent({ type: 'apkUuid', apkUuid: text });
+            }
+
+            if (copyUuidButton) {
+                copyUuidButton.addEventListener('click', () => {
+                    const text = uuidValue.textContent;
+                    if (!text || !navigator.clipboard) {
+                        return;
+                    }
+                    navigator.clipboard.writeText(text).then(() => {
+                        copyUuidButton.textContent = 'Skopiowano';
+                        window.setTimeout(() => {
+                            copyUuidButton.textContent = 'Kopiuj';
+                        }, 1500);
+                    });
+                });
+            }
+
+            if (!('customElements' in window)) {
+                setStatus('error', 'UNSUPPORTED', 'Przeglądarka nie obsługuje Web Components.');
+                return;
+            }
+
+            window.addEventListener('tuz-apk:load-error', (event) => {
+                const failedSrc = event.detail && event.detail.src ? event.detail.src : '';
+                setStatus(
+                    'error',
+                    'LOAD_ERROR',
+                    'Nie udało się załadować: ' + failedSrc + ' (sprawdź ' + widgetStage.dataset.angularBaseUrl + ')'
+                );
+            });
+
+            const script = document.createElement('script');
+            script.src = widgetStage.dataset.scriptUrl + '?v=' + Date.now();
+            script.onload = () => {
+                if (typeof tuzApkManager === 'undefined') {
+                    setStatus('error', 'ERROR', 'Globalny obiekt tuzApkManager jest niedostępny.');
+                    return;
+                }
+
+                setStatus('loading', 'BOOTING', 'Ładowanie aplikacji Angular...');
+                tuzApkManager.option({});
+
+                customElements.whenDefined('tuz-apk-manager').then(() => {
+                    if (!statusBadge || (statusBadge.textContent !== 'APK_UUID' && statusBadge.textContent !== 'LOAD_ERROR')) {
+                        setStatus('ready', 'READY', 'Widget gotowy.');
+                    }
+                });
+
+                tuzApkManager.getApkUuidAfterUpload().then(
+                    apkUuid => {
+                        console.log('apkUuid:', apkUuid);
+                        showApkUuid(apkUuid);
+                    },
+                    error => {
+                        console.error('Błąd getApkUuidAfterUpload:', error);
+                        setStatus('error', 'ERROR', 'Błąd podczas odbierania apkUuid.');
+                    }
+                );
+            };
+            script.onerror = () => {
+                setStatus('error', 'LOAD_ERROR', 'Nie udało się załadować skryptu inicjalizującego.');
+            };
+            document.head.appendChild(script);
+        });
+    </script>
+{% endblock %}
