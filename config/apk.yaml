@@ -1,0 +1,25 @@
+parameters:
+    apk.default_variants:
+        - SOBOL
+        - DIRECT
+
+    apk.tariffs:
+        7:
+            name: 'Bezpieczny Przedsiębiorca'
+        16:
+            name: 'Komunikacja'
+        22:
+            name: 'Bezpieczny Rolnik'
+        24:
+            name: 'Domki letniskowe'
+        26:
+            name: 'OC Agenta'
+        31:
+            name: 'OC Zawodowa Przewoźnika Drogowego'
+        41:
+            name: 'Solidna Ochrona'
+        46:
+            name: 'Bezpieczna Podróż'
+            extra_variants:
+                - SOBOL_RESIGNATION
+                - DIRECT_RESIGNATION
